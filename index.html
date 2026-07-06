@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TEMPO - 생산성 제어 센터</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Pretendard for Korean, JetBrains Mono for Timer Numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Pretendard:wght@400;500;700;800&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* smooth custom progress ring animation transition */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.3s ease;
+    }
+    input:checked + label {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-300">
+
+  <!-- Header Section -->
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <!-- SVG Logo Icon -->
+        <svg class="w-8 h-8 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span class="text-xl font-bold tracking-tight">TEMPO</span>
+      </div>
+      
+      <!-- Utility Controls -->
+      <div class="flex items-center space-x-4">
+        <!-- Dark Mode Toggle -->
+        <button id="themeToggleBtn" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-label="화면 모드 변경">
+          <!-- Moon Icon (for Light Mode to Switch to Dark) -->
+          <svg id="moonIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M14 12a2 2 0 11-4 0 2 2 0 014 0z"></path>
+          </svg>
+          <!-- Sun Icon (for Dark Mode to Switch to Light) -->
+          <svg id="sunIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+    
+    <!-- Left Column: Primary Workstation (Timer & Stopwatch) -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col space-y-6">
+      <!-- Mode Tab Selector -->
+      <div class="bg-slate-100 dark:bg-slate-900 p-1.5 rounded-xl flex space-x-2">
+        <button id="tabPomodoro" class="flex-1 py-3 text-sm font-semibold rounded-lg transition-all bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400">
+          뽀모도로 타이머
+        </button>
+        <button id="tabStopwatch" class="flex-1 py-3 text-sm font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-slate-800/50">
+          스톱워치
+        </button>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 flex flex-col items-center justify-center min-h-[450px] relative overflow-hidden shadow-sm">
+        
+        <!-- Background Decorative Grid -->
+        <div class="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-30"></div>
+
+        <!-- POMODORO VIEW -->
+        <div id="pomodoroView" class="w-full flex flex-col items-center z-10">
+          <!-- Mode Indicator Pill -->
+          <div id="pomoPeriodBadge" class="px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 mb-8 border border-rose-100 dark:border-rose-900/40">
+            집중 시간
+          </div>
+
+          <!-- Circular Clock Visualization -->
+          <div class="relative w-72 h-72 md:w-80 md:h-80 flex items-center justify-center mb-8">
+            <svg class="w-full h-full transform -rotate-90">
+              <!-- Outer Track Ring -->
+              <circle cx="50%" cy="50%" r="45%" stroke-width="8" stroke="currentColor" fill="transparent" class="text-slate-100 dark:text-slate-800" />
+              <!-- Animated Progress Indicator -->
+              <circle id="progressCircle" cx="50%" cy="50%" r="45%" stroke-width="8" stroke="currentColor" fill="transparent" stroke-dasharray="880" stroke-dashoffset="0" class="progress-ring-circle text-indigo-600 dark:text-indigo-400" stroke-linecap="round" />
+            </svg>
+            
+            <!-- Exact Time Inside the Ring -->
+            <div class="absolute flex flex-col items-center">
+              <span id="pomoDisplay" class="text-5xl md:text-6xl font-bold mono-font tracking-tight">25:00</span>
+              <span id="pomoTotalStats" class="text-xs text-slate-400 dark:text-slate-500 mt-2 tracking-wide font-medium">오늘 0회 완료</span>
+            </div>
+          </div>
+
+          <!-- Pomodoro Micro Preset Controls -->
+          <div class="flex space-x-2 mb-8">
+            <button id="btnFocusMode" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900/30">집중 25분</button>
+            <button id="btnShortBreakMode" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700">휴식 5분</button>
+            <button id="btnLongBreakMode" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-50 text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700">장기 휴식 15분</button>
+          </div>
+
+          <!-- Execution Controls -->
+          <div class="flex items-center space-x-4">
+            <!-- Reset Button -->
+            <button id="pomoResetBtn" class="p-3 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-slate-600 dark:text-slate-400" aria-label="타이머 초기화">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 15.19M9 5.513a11.05 11.05 0 00-3.478 2.404m0 0L3.582 9"></path>
+              </svg>
+            </button>
+            <!-- Start/Pause Button (Primary Accent) -->
+            <button id="pomoStartBtn" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-full shadow-lg shadow-indigo-200 dark:shadow-none hover:scale-105 transition-all text-lg flex items-center space-x-2" aria-label="시작">
+              <span id="pomoPlayBtnText">시작</span>
+            </button>
+            <!-- Skip Period Button -->
+            <button id="pomoSkipBtn" class="p-3 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-slate-600 dark:text-slate-400" aria-label="단계 건너뛰기">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- STOPWATCH VIEW (Initially Hidden) -->
+        <div id="stopwatchView" class="w-full flex flex-col items-center z-10 hidden">
+          <!-- Secondary Clock Title -->
+          <div class="px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 mb-8 border border-emerald-100 dark:border-emerald-900/40">
+            실시간 측정
+          </div>
+
+          <!-- Digital Timeplate -->
+          <div class="flex items-baseline mb-12 select-none">
+            <span id="swDisplayMain" class="text-6xl md:text-7xl font-bold mono-font tracking-tight">00:00</span>
+            <span id="swDisplayMs" class="text-3xl md:text-4xl font-semibold text-slate-400 dark:text-slate-500 ml-2 mono-font">.00</span>
+          </div>
+
+          <!-- Controls panel -->
+          <div class="flex items-center space-x-4 mb-8">
+            <!-- Reset / Lap Button -->
+            <button id="swLapResetBtn" class="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all font-semibold text-sm text-slate-600 dark:text-slate-400">
+              초기화
+            </button>
+            <!-- Start / Pause Button -->
+            <button id="swStartBtn" class="px-10 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 dark:shadow-none hover:scale-105 transition-all text-base">
+              시작
+            </button>
+          </div>
+
+          <!-- Laps Table Container -->
+          <div class="w-full max-w-md bg-slate-50 dark:bg-slate-950/50 rounded-xl p-4 border border-slate-100 dark:border-slate-800/40 max-h-48 overflow-y-auto">
+            <div id="swNoLapsMessage" class="text-center text-xs text-slate-400 py-4">기록된 랩 타임이 없습니다.</div>
+            <table id="swLapsTable" class="w-full text-left text-xs hidden">
+              <thead>
+                <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th class="pb-2 font-semibold">구간</th>
+                  <th class="pb-2 font-semibold text-right">구간 타임</th>
+                  <th class="pb-2 font-semibold text-right">누적 시간</th>
+                </tr>
+              </thead>
+              <tbody id="swLapsBody" class="divide-y divide-slate-100 dark:divide-slate-800/50 mono-font">
+                <!-- Javascript populates -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Auxiliary Module: Cognitive Binaural Audio Engine -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 flex flex-col md:flex-row items-center justify-between shadow-sm gap-4">
+        <div>
+          <h3 class="text-sm font-bold">집중용 백색소음 합성기</h3>
+          <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">인공 지능이나 자연음 음원 연결 끊김이 없는 Web Audio 기반 몰입형 주파수 발전기</p>
+        </div>
+        <div class="flex items-center space-x-3 w-full md:w-auto justify-end">
+          <select id="ambientSoundType" class="bg-slate-100 dark:bg-slate-800 text-xs font-semibold px-3 py-2 rounded-lg border-none focus:ring-2 focus:ring-indigo-500">
+            <option value="pink">핑크 노이즈 (자연 균형)</option>
+            <option value="brown">브라운 노이즈 (저음 역대)</option>
+            <option value="binaural">바이노럴 비트 (뇌파 자극)</option>
+          </select>
+          <button id="ambientPlayBtn" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 text-white dark:text-slate-950 font-bold rounded-lg text-xs transition-all">
+            소리 재생
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Context Control Panel (Checklist & Dashboard Analytics) -->
+    <section class="lg:col-span-5 xl:col-span-4 flex flex-col space-y-6">
+      
+      <!-- Interactive Checklist Hub -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col h-[350px]">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-bold tracking-tight">작업 체크리스트</h2>
+          <span id="taskProgressText" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded">0 / 0 완료</span>
+        </div>
+
+        <!-- Task Adding Input Box -->
+        <form id="taskForm" class="flex space-x-2 mb-4">
+          <input type="text" id="taskInput" placeholder="수행할 집중 과제 등록..." class="flex-grow bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-2 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-4 py-2 rounded-xl transition-all">
+            추가
+          </button>
+        </form>
+
+        <!-- Tasks Dynamic List Wrapper -->
+        <div class="flex-grow overflow-y-auto space-y-2 pr-1" id="taskListContainer">
+          <!-- Dynamic contents inside -->
+          <div id="taskEmptyState" class="text-center py-12 text-xs text-slate-400 dark:text-slate-500">
+            진행할 작업 계획이 아직 할당되지 않았습니다.
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytical Dashboard Panel -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+        <h2 class="text-sm font-bold mb-4 tracking-tight">생산성 지표 현황</h2>
+        
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div class="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800/40">
+            <span class="text-xs text-slate-400 block mb-1">집중 완수 비율</span>
+            <span id="statFocusRatio" class="text-lg font-bold">0%</span>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800/40">
+            <span class="text-xs text-slate-400 block mb-1">누적 몰입 시간</span>
+            <span id="statTotalHours" class="text-lg font-bold mono-font">0분</span>
+          </div>
+        </div>
+
+        <!-- Visual Sequence Graph Tracker of the Day -->
+        <div>
+          <span class="text-xs text-slate-400 block mb-2">세션 진행 도표 (오늘 총 4사이클 기준 목표)</span>
+          <div class="flex space-x-1.5 justify-between">
+            <div class="flex-1 h-3 rounded-md bg-slate-100 dark:bg-slate-800/60 transition-all duration-500" id="cycleBlock1"></div>
+            <div class="flex-1 h-3 rounded-md bg-slate-100 dark:bg-slate-800/60 transition-all duration-500" id="cycleBlock2"></div>
+            <div class="flex-1 h-3 rounded-md bg-slate-100 dark:bg-slate-800/60 transition-all duration-500" id="cycleBlock3"></div>
+            <div class="flex-1 h-3 rounded-md bg-slate-100 dark:bg-slate-800/60 transition-all duration-500" id="cycleBlock4"></div>
+          </div>
+          <p id="cycleVisualizerText" class="text-xs text-slate-400 mt-2 text-right">0 / 4 사이클 완료</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Notification Banner Modal Structure -->
+  <div id="customToast" class="fixed bottom-6 right-6 transform translate-y-24 opacity-0 bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-6 py-4 rounded-2xl shadow-xl transition-all duration-300 z-50 flex items-center space-x-3 text-xs font-semibold">
+    <span id="customToastText">알림 메시지</span>
+  </div>
+
+  <footer class="text-center py-6 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-400 dark:text-slate-500">
+    <p>TEMPO 생산성 기구 © 2026. 인본주의적 설계 구현.</p>
+  </footer>
+
+  <!-- Application Program Logic Script -->
+  <script>
+    // System Theme Mode Settings Initialization
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    
+    // Determine default theme
+    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+      if (document.documentElement.classList.contains('dark')) {
+        document.documentElement.classList.remove('dark');
+        localStorage.theme = 'light';
+      } else {
+        document.documentElement.classList.add('dark');
+        localStorage.theme = 'dark';
+      }
+    });
+
+    // Navigation and View switcher
+    const tabPomodoro = document.getElementById('tabPomodoro');
+    const tabStopwatch = document.getElementById('tabStopwatch');
+    const pomodoroView = document.getElementById('pomodoroView');
+    const stopwatchView = document.getElementById('stopwatchView');
+
+    function switchView(target) {
+      if (target === 'pomodoro') {
+        tabPomodoro.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400";
+        tabStopwatch.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-slate-800/50";
+        pomodoroView.classList.remove('hidden');
+        stopwatchView.classList.add('hidden');
+      } else {
+        tabStopwatch.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400";
+        tabPomodoro.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-slate-800/50";
+        stopwatchView.classList.remove('hidden');
+        pomodoroView.classList.add('hidden');
+      }
+    }
+
+    tabPomodoro.addEventListener('click', () => switchView('pomodoro'));
+    tabStopwatch.addEventListener('click', () => switchView('stopwatch'));
+
+
+    /* --- CORE SYSTEM: AUDIOPLAY ALARM & AMBIENT NOISE ENGINE --- */
+    let audioContext = null;
+    let ambientOscillators = [];
+    let ambientGainNode = null;
+    let ambientNoiseNode = null;
+    let isAmbientPlaying = false;
+
+    // High quality synth audio alarm for transition notifications
+    function triggerBellSynth() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (!ctx) return;
+        
+        const now = ctx.currentTime;
+        
+        // Complex metallic focus bell chime synthesis
+        const freqs = [523.25, 659.25, 783.99, 1046.50]; // C-E-G-C Chord
+        freqs.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + (idx * 0.12));
+          
+          gain.gain.setValueAtTime(0.25, now + (idx * 0.12));
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+          
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          
+          osc.start(now + (idx * 0.12));
+          osc.stop(now + 2.0);
+        });
+      } catch (err) {
+        console.warn("오디오 알림 장치 구동 실패:", err);
+      }
+    }
+
+    // Direct Synthesis of Focus Ambient Audio
+    function startAmbientSound(type) {
+      if (isAmbientPlaying) stopAmbientSound();
+
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      ambientGainNode = audioContext.createGain();
+      ambientGainNode.gain.setValueAtTime(0.12, audioContext.currentTime); // Standardized volume level
+
+      if (type === 'pink' || type === 'brown') {
+        // Generate mathematical procedural noise
+        const bufferSize = 2 * audioContext.sampleRate;
+        const noiseBuffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        
+        let lastOut = 0.0;
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          if (type === 'pink') {
+            // Pink noise filtration algorithm
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+            output[i] *= 0.11; // compensation gain
+            b6 = white * 0.115926;
+          } else if (type === 'brown') {
+            // Brown noise integration algorithm
+            output[i] = (lastOut + (0.02 * white)) / 1.02;
+            lastOut = output[i];
+            output[i] *= 3.5; // compensation gain
+          }
+        }
+
+        ambientNoiseNode = audioContext.createBufferSource();
+        ambientNoiseNode.buffer = noiseBuffer;
+        ambientNoiseNode.loop = true;
+        ambientNoiseNode.connect(ambientGainNode);
+        ambientGainNode.connect(audioContext.destination);
+        ambientNoiseNode.start(0);
+
+      } else if (type === 'binaural') {
+        // Generate pure binaural stereo focus humming (80Hz and 84Hz for a 4Hz brainwave frequency)
+        const merger = audioContext.createChannelMerger(2);
+        
+        const oscLeft = audioContext.createOscillator();
+        const oscRight = audioContext.createOscillator();
+        
+        oscLeft.type = 'sine';
+        oscLeft.frequency.value = 80; // Root sub-bass focus
+        
+        oscRight.type = 'sine';
+        oscRight.frequency.value = 84; // 4Hz Theta binaural beat
+
+        const gainLeft = audioContext.createGain();
+        const gainRight = audioContext.createGain();
+        
+        gainLeft.gain.value = 0.5;
+        gainRight.gain.value = 0.5;
+
+        oscLeft.connect(gainLeft).connect(merger, 0, 0);
+        oscRight.connect(gainRight).connect(merger, 0, 1);
+        
+        merger.connect(ambientGainNode);
+        ambientGainNode.connect(audioContext.destination);
+        
+        oscLeft.start(0);
+        oscRight.start(0);
+        
+        ambientOscillators = [oscLeft, oscRight];
+      }
+
+      isAmbientPlaying = true;
+      document.getElementById('ambientPlayBtn').textContent = '소리 정지';
+      document.getElementById('ambientPlayBtn').className = "px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs transition-all";
+    }
+
+    function stopAmbientSound() {
+      if (!isAmbientPlaying) return;
+
+      if (ambientNoiseNode) {
+        try { ambientNoiseNode.stop(); } catch(e){}
+        ambientNoiseNode.disconnect();
+        ambientNoiseNode = null;
+      }
+      
+      ambientOscillators.forEach(osc => {
+        try { osc.stop(); } catch(e){}
+        osc.disconnect();
+      });
+      ambientOscillators = [];
+
+      if (ambientGainNode) {
+        ambientGainNode.disconnect();
+        ambientGainNode = null;
+      }
+
+      if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+      }
+
+      isAmbientPlaying = false;
+      document.getElementById('ambientPlayBtn').textContent = '소리 재생';
+      document.getElementById('ambientPlayBtn').className = "px-5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 text-white dark:text-slate-950 font-bold rounded-lg text-xs transition-all";
+    }
+
+    document.getElementById('ambientPlayBtn').addEventListener('click', () => {
+      if (isAmbientPlaying) {
+        stopAmbientSound();
+      } else {
+        const type = document.getElementById('ambientSoundType').value;
+        startAmbientSound(type);
+      }
+    });
+
+    document.getElementById('ambientSoundType').addEventListener('change', () => {
+      if (isAmbientPlaying) {
+        const type = document.getElementById('ambientSoundType').value;
+        startAmbientSound(type);
+      }
+    });
+
+
+    /* --- CORE SYSTEM: POMODORO TIMER MOTOR --- */
+    const presets = {
+      focus: 25 * 60,
+      shortBreak: 5 * 60,
+      longBreak: 15 * 60
+    };
+
+    let currentPeriod = 'focus'; // 'focus', 'shortBreak', 'longBreak'
+    let secondsLeft = presets.focus;
+    let maxSeconds = presets.focus;
+    let pomoInterval = null;
+    let isPomoRunning = false;
+    let completedSessionsToday = 0;
+    let focusCyclesCount = 0; // Completed focus periods for the day
+
+    const pomoDisplay = document.getElementById('pomoDisplay');
+    const pomoStartBtn = document.getElementById('pomoStartBtn');
+    const pomoPlayBtnText = document.getElementById('pomoPlayBtnText');
+    const pomoResetBtn = document.getElementById('pomoResetBtn');
+    const pomoSkipBtn = document.getElementById('pomoSkipBtn');
+    const progressCircle = document.getElementById('progressCircle');
+    const pomoPeriodBadge = document.getElementById('pomoPeriodBadge');
+    const pomoTotalStats = document.getElementById('pomoTotalStats');
+
+    // Preset selection buttons listeners
+    document.getElementById('btnFocusMode').addEventListener('click', () => configureTimer('focus'));
+    document.getElementById('btnShortBreakMode').addEventListener('click', () => configureTimer('shortBreak'));
+    document.getElementById('btnLongBreakMode').addEventListener('click', () => configureTimer('longBreak'));
+
+    function showNotification(message) {
+      const toast = document.getElementById('customToast');
+      const toastText = document.getElementById('customToastText');
+      toastText.textContent = message;
+      toast.className = "fixed bottom-6 right-6 transform translate-y-0 opacity-100 bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-6 py-4 rounded-2xl shadow-xl transition-all duration-300 z-50 flex items-center space-x-3 text-xs font-semibold";
+      
+      setTimeout(() => {
+        toast.className = "fixed bottom-6 right-6 transform translate-y-24 opacity-0 bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-6 py-4 rounded-2xl shadow-xl transition-all duration-300 z-50 flex items-center space-x-3 text-xs font-semibold";
+      }, 4000);
+    }
+
+    function configureTimer(mode) {
+      pauseTimer();
+      currentPeriod = mode;
+      secondsLeft = presets[mode];
+      maxSeconds = presets[mode];
+      
+      // Update Mode Badge Visuals
+      if (mode === 'focus') {
+        pomoPeriodBadge.textContent = '집중 시간';
+        pomoPeriodBadge.className = "px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 mb-8 border border-rose-100 dark:border-rose-900/40";
+        progressCircle.className.baseVal = "progress-ring-circle text-indigo-600 dark:text-indigo-400";
+      } else if (mode === 'shortBreak') {
+        pomoPeriodBadge.textContent = '단기 휴식';
+        pomoPeriodBadge.className = "px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400 mb-8 border border-sky-100 dark:border-sky-900/40";
+        progressCircle.className.baseVal = "progress-ring-circle text-sky-600 dark:text-sky-400";
+      } else if (mode === 'longBreak') {
+        pomoPeriodBadge.textContent = '장기 휴식';
+        pomoPeriodBadge.className = "px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 mb-8 border border-emerald-100 dark:border-emerald-900/40";
+        progressCircle.className.baseVal = "progress-ring-circle text-emerald-600 dark:text-emerald-400";
+      }
+
+      updatePomoDisplay();
+    }
+
+    function updatePomoDisplay() {
+      const minutes = Math.floor(secondsLeft / 60);
+      const seconds = secondsLeft % 60;
+      const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+      pomoDisplay.textContent = formattedTime;
+      
+      // Update Tab Title with Time for convenience
+      document.title = `(${formattedTime}) TEMPO`;
+
+      // Draw Circumference Ring Logic
+      const circumference = 2 * Math.PI * 144; // r=45% of 320 is ~144px
+      progressCircle.style.strokeDasharray = `${circumference}`;
+      const percentage = (maxSeconds - secondsLeft) / maxSeconds;
+      const offset = circumference * (1 - percentage);
+      progressCircle.style.strokeDashoffset = offset;
+    }
+
+    function toggleTimer() {
+      if (isPomoRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      if (isPomoRunning) return;
+      isPomoRunning = true;
+      pomoPlayBtnText.textContent = '일시 정지';
+      
+      pomoInterval = setInterval(() => {
+        secondsLeft--;
+        updatePomoDisplay();
+
+        if (secondsLeft <= 0) {
+          handlePeriodEnd();
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      if (!isPomoRunning) return;
+      isPomoRunning = false;
+      pomoPlayBtnText.textContent = '시작';
+      clearInterval(pomoInterval);
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      secondsLeft = presets[currentPeriod];
+      updatePomoDisplay();
+    }
+
+    function handlePeriodEnd() {
+      pauseTimer();
+      triggerBellSynth();
+
+      if (currentPeriod === 'focus') {
+        completedSessionsToday++;
+        focusCyclesCount++;
+        
+        // Accumulate minutes stats
+        accumulateMinutes(25);
+        showNotification("집중 사이클이 완료되었습니다. 휴식 단계를 시작합니다.");
+        
+        // Auto-progression to Short Break or Long Break
+        if (focusCyclesCount % 4 === 0) {
+          configureTimer('longBreak');
+        } else {
+          configureTimer('shortBreak');
+        }
+      } else {
+        showNotification("휴식 사이클이 완료되었습니다. 다시 집중을 시작하십시오.");
+        configureTimer('focus');
+      }
+
+      updateAnalyticsDashboard();
+      updatePomoDisplay();
+    }
+
+    function skipPeriod() {
+      pauseTimer();
+      if (currentPeriod === 'focus') {
+        showNotification("집중 단계를 건너뛰고 휴식으로 진입합니다.");
+        configureTimer('shortBreak');
+      } else {
+        showNotification("휴식 단계를 건너뛰고 집중으로 진입합니다.");
+        configureTimer('focus');
+      }
+    }
+
+    pomoStartBtn.addEventListener('click', toggleTimer);
+    pomoResetBtn.addEventListener('click', resetTimer);
+    pomoSkipBtn.addEventListener('click', skipPeriod);
+
+
+    /* --- CORE SYSTEM: STOPWATCH CHRONOMETER --- */
+    let swIsRunning = false;
+    let swStartTime = 0;
+    let swElapsedTime = 0;
+    let swInterval = null;
+    let swLaps = [];
+
+    const swDisplayMain = document.getElementById('swDisplayMain');
+    const swDisplayMs = document.getElementById('swDisplayMs');
+    const swStartBtn = document.getElementById('swStartBtn');
+    const swLapResetBtn = document.getElementById('swLapResetBtn');
+    const swLapsTable = document.getElementById('swLapsTable');
+    const swLapsBody = document.getElementById('swLapsBody');
+    const swNoLapsMessage = document.getElementById('swNoLapsMessage');
+
+    function formatStopwatchTime(timeMs) {
+      const minutes = Math.floor(timeMs / 60000);
+      const seconds = Math.floor((timeMs % 60000) / 1000);
+      const centiseconds = Math.floor((timeMs % 1000) / 10);
+
+      const mStr = String(minutes).padStart(2, '0');
+      const sStr = String(seconds).padStart(2, '0');
+      const cStr = String(centiseconds).padStart(2, '0');
+
+      return {
+        main: `${mStr}:${sStr}`,
+        ms: `.${cStr}`
+      };
+    }
+
+    function updateStopwatchDisplay() {
+      const formatted = formatStopwatchTime(swElapsedTime);
+      swDisplayMain.textContent = formatted.main;
+      swDisplayMs.textContent = formatted.ms;
+    }
+
+    function startStopwatch() {
+      if (swIsRunning) return;
+      swIsRunning = true;
+      swStartTime = Date.now() - swElapsedTime;
+      swStartBtn.textContent = '일시 정지';
+      swStartBtn.className = "px-10 py-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-lg hover:scale-105 transition-all text-base";
+      swLapResetBtn.textContent = '랩 기록';
+
+      swInterval = setInterval(() => {
+        swElapsedTime = Date.now() - swStartTime;
+        updateStopwatchDisplay();
+      }, 10);
+    }
+
+    function pauseStopwatch() {
+      if (!swIsRunning) return;
+      swIsRunning = false;
+      clearInterval(swInterval);
+      swStartBtn.textContent = '시작';
+      swStartBtn.className = "px-10 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg hover:scale-105 transition-all text-base";
+      swLapResetBtn.textContent = '초기화';
+    }
+
+    function resetStopwatch() {
+      pauseStopwatch();
+      swElapsedTime = 0;
+      swLaps = [];
+      updateStopwatchDisplay();
+      renderLaps();
+      swLapResetBtn.textContent = '초기화';
+    }
+
+    function recordLap() {
+      const totalTime = swElapsedTime;
+      const lastLapTime = swLaps.length > 0 ? swLaps[swLaps.length - 1].totalTime : 0;
+      const lapDiff = totalTime - lastLapTime;
+
+      swLaps.push({
+        lapIndex: swLaps.length + 1,
+        lapTime: lapDiff,
+        totalTime: totalTime
+      });
+
+      renderLaps();
+    }
+
+    function renderLaps() {
+      if (swLaps.length === 0) {
+        swNoLapsMessage.classList.remove('hidden');
+        swLapsTable.classList.add('hidden');
+        swLapsBody.innerHTML = '';
+        return;
+      }
+
+      swNoLapsMessage.classList.add('hidden');
+      swLapsTable.classList.remove('hidden');
+
+      swLapsBody.innerHTML = '';
+      // Show latest laps first
+      [...swLaps].reverse().forEach(lap => {
+        const lapTimeF = formatStopwatchTime(lap.lapTime);
+        const totalTimeF = formatStopwatchTime(lap.totalTime);
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-100 dark:hover:bg-slate-800/30 transition-colors";
+        tr.innerHTML = `
+          <td class="py-2 text-slate-500">구간 ${lap.lapIndex}</td>
+          <td class="py-2 text-right font-medium">${lapTimeF.main}${lapTimeF.ms}</td>
+          <td class="py-2 text-right text-slate-500">${totalTimeF.main}${totalTimeF.ms}</td>
+        `;
+        swLapsBody.appendChild(tr);
+      });
+    }
+
+    swStartBtn.addEventListener('click', () => {
+      if (swIsRunning) {
+        pauseStopwatch();
+      } else {
+        startStopwatch();
+      }
+    });
+
+    swLapResetBtn.addEventListener('click', () => {
+      if (swIsRunning) {
+        recordLap();
+      } else {
+        resetStopwatch();
+      }
+    });
+
+
+    /* --- CORE SYSTEM: CHECKLIST INTERACTION SYSTEM --- */
+    let tasks = [];
+    const taskForm = document.getElementById('taskForm');
+    const taskInput = document.getElementById('taskInput');
+    const taskListContainer = document.getElementById('taskListContainer');
+    const taskEmptyState = document.getElementById('taskEmptyState');
+    const taskProgressText = document.getElementById('taskProgressText');
+
+    function addTask(text) {
+      const task = {
+        id: Date.now().toString(),
+        text: text,
+        completed: false,
+        sessionsAllocated: 0
+      };
+      tasks.push(task);
+      saveTasks();
+      renderTasks();
+      updateAnalyticsDashboard();
+    }
+
+    function toggleTaskCompletion(id) {
+      tasks = tasks.map(task => {
+        if (task.id === id) {
+          return { ...task, completed: !task.completed };
+        }
+        return task;
+      });
+      saveTasks();
+      renderTasks();
+      updateAnalyticsDashboard();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(task => task.id !== id);
+      saveTasks();
+      renderTasks();
+      updateAnalyticsDashboard();
+    }
+
+    function incrementTaskSession(id) {
+      tasks = tasks.map(task => {
+        if (task.id === id) {
+          accumulateMinutes(25);
+          completedSessionsToday++;
+          focusCyclesCount++;
+          return { ...task, sessionsAllocated: task.sessionsAllocated + 1 };
+        }
+        return task;
+      });
+      saveTasks();
+      renderTasks();
+      updateAnalyticsDashboard();
+    }
+
+    function saveTasks() {
+      localStorage.setItem('tempo_tasks_data', JSON.stringify(tasks));
+    }
+
+    function renderTasks() {
+      if (tasks.length === 0) {
+        taskEmptyState.classList.remove('hidden');
+        taskListContainer.querySelectorAll('.task-item').forEach(el => el.remove());
+        taskProgressText.textContent = "0 / 0 완료";
+        return;
+      }
+
+      taskEmptyState.classList.add('hidden');
+      
+      // Remove previous list DOM elements
+      taskListContainer.querySelectorAll('.task-item').forEach(el => el.remove());
+
+      const completedCount = tasks.filter(t => t.completed).length;
+      taskProgressText.textContent = `${completedCount} / ${tasks.length} 완료`;
+
+      tasks.forEach(task => {
+        const item = document.createElement('div');
+        item.className = "task-item flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800/40 hover:border-slate-200 dark:hover:border-slate-700/60 transition-colors";
+        
+        item.innerHTML = `
+          <div class="flex items-center space-x-3 flex-grow min-w-0">
+            <input type="checkbox" id="chk-${task.id}" ${task.completed ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-700 dark:bg-slate-900">
+            <label for="chk-${task.id}" class="text-xs truncate font-medium cursor-pointer flex-grow select-none ${task.completed ? 'line-through text-slate-400 dark:text-slate-500' : ''}">
+              ${task.text}
+            </label>
+          </div>
+          <div class="flex items-center space-x-2 ml-4 flex-shrink-0">
+            <span class="text-[10px] bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold px-2 py-0.5 rounded-full">
+              세션: ${task.sessionsAllocated}
+            </span>
+            <button class="btn-increment p-1 text-slate-400 hover:text-indigo-600 transition-colors" data-id="${task.id}" title="완료 세션 1 증가">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+              </svg>
+            </button>
+            <button class="btn-delete p-1 text-slate-400 hover:text-rose-500 transition-colors" data-id="${task.id}" title="과제 삭제">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+              </svg>
+            </button>
+          </div>
+        `;
+
+        // Attach action handlers
+        item.querySelector('input[type="checkbox"]').addEventListener('change', () => toggleTaskCompletion(task.id));
+        item.querySelector('.btn-delete').addEventListener('click', () => deleteTask(task.id));
+        item.querySelector('.btn-increment').addEventListener('click', () => incrementTaskSession(task.id));
+
+        taskListContainer.appendChild(item);
+      });
+    }
+
+    taskForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = taskInput.value.trim();
+      if (text) {
+        addTask(text);
+        taskInput.value = '';
+      }
+    });
+
+
+    /* --- CORE SYSTEM: DASHBOARD ANALYTICS SYSTEM --- */
+    let cumulativeFocusMinutes = 0;
+
+    function accumulateMinutes(amount) {
+      cumulativeFocusMinutes += amount;
+      localStorage.setItem('tempo_cumulative_minutes', cumulativeFocusMinutes);
+      updateAnalyticsDashboard();
+    }
+
+    function updateAnalyticsDashboard() {
+      // 1. Total Cumulative Focus Time
+      document.getElementById('statTotalHours').textContent = `${cumulativeFocusMinutes}분`;
+
+      // 2. Focus completion ratio based on tasks
+      let completionRatio = 0;
+      if (tasks.length > 0) {
+        const completedCount = tasks.filter(t => t.completed).length;
+        completionRatio = Math.round((completedCount / tasks.length) * 100);
+      }
+      document.getElementById('statFocusRatio').textContent = `${completionRatio}%`;
+
+      // 3. Today Complete Count Indicator Update
+      pomoTotalStats.textContent = `오늘 ${completedSessionsToday}회 완료`;
+
+      // 4. Four cycles grid graph tracker drawing
+      const fillSequenceCount = Math.min(focusCyclesCount, 4);
+      for (let i = 1; i <= 4; i++) {
+        const block = document.getElementById(`cycleBlock${i}`);
+        if (i <= fillSequenceCount) {
+          block.className = "flex-1 h-3 rounded-md bg-indigo-600 dark:bg-indigo-500 transition-all duration-500";
+        } else {
+          block.className = "flex-1 h-3 rounded-md bg-slate-100 dark:bg-slate-800/60 transition-all duration-500";
+        }
+      }
+
+      document.getElementById('cycleVisualizerText').textContent = `${focusCyclesCount} / 4 사이클 완료`;
+    }
+
+    // Load LocalStorage Context Init
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTasks = localStorage.getItem('tempo_tasks_data');
+      if (savedTasks) {
+        try {
+          tasks = JSON.parse(savedTasks);
+        } catch(e) {
+          tasks = [];
+        }
+      }
+
+      const savedMinutes = localStorage.getItem('tempo_cumulative_minutes');
+      if (savedMinutes) {
+        cumulativeFocusMinutes = parseInt(savedMinutes, 10) || 0;
+      }
+
+      configureTimer('focus');
+      renderTasks();
+      updateAnalyticsDashboard();
+    });
+
+  </script>
+</body>
+</html>
